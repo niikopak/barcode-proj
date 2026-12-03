@@ -1,0 +1,1360 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>:: ГЕНЕРАТОР ШТРИХ-КОД ::</title>
+
+    <!-- Библиотеки для генерации и расшифровки штрих-кодов -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family: "Times New Roman", Times, serif;
+        font-size: 15px;
+      }
+
+      body {
+        background-color: #160029;
+        /* Оригинальная текстура платы + запасной паттерн Web 1.0 */
+        background-image:
+          url("./misc080.gif"), radial-gradient(#4b0082 1px, transparent 1px),
+          radial-gradient(#2e0057 1px, #160029 1px);
+        background-repeat: repeat;
+        background-position: top left;
+        background-size:
+          auto,
+          24px 24px,
+          24px 24px;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        color: #000000;
+        overflow-x: hidden;
+        animation: crtTurnOn 0.65s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+      }
+
+      /* Анимация включения ЭЛТ-монитора */
+      @keyframes crtTurnOn {
+        0% {
+          transform: scale(1, 0.005);
+          filter: brightness(8);
+          opacity: 0;
+        }
+        40% {
+          transform: scale(1, 0.005);
+          filter: brightness(5);
+          opacity: 1;
+        }
+        75% {
+          transform: scale(1.02, 1.02);
+          filter: brightness(1.4);
+        }
+        100% {
+          transform: scale(1, 1);
+          filter: brightness(1);
+        }
+      }
+
+      /* CRT сканлайны, виньетка и лёгкое мерцание трубки */
+      .crt-overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9999;
+        background:
+          linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.28) 50%),
+          radial-gradient(
+            circle at center,
+            transparent 62%,
+            rgba(0, 0, 0, 0.55) 100%
+          );
+        background-size:
+          100% 3px,
+          100% 100%;
+        animation: crtFlicker 0.14s infinite alternate;
+      }
+
+      @keyframes crtFlicker {
+        0% {
+          opacity: 0.92;
+        }
+        100% {
+          opacity: 0.98;
+        }
+      }
+
+      /* Верхняя фиолетовая панель из макета */
+      .top-bar {
+        width: 100%;
+        height: 28px;
+        background-color: #adadad;
+        border-bottom: 2px solid #000000;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-left: 8px;
+      }
+
+      .top-bar-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 0.5px;
+        text-shadow: 1px 1px 0 #000000;
+      }
+
+      .led-indicator {
+        width: 9px;
+        height: 9px;
+        background-color: #00ff00;
+        border: 1px solid #000000;
+        box-shadow: 0 0 6px #00ff00;
+        animation: ledBlink 1.8s infinite alternate;
+      }
+
+      @keyframes ledBlink {
+        0%,
+        80% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0.35;
+        }
+      }
+
+      .top-bar-right {
+        display: flex;
+        align-items: center;
+        height: 100%;
+      }
+
+      .sound-toggle {
+        height: 100%;
+        padding: 0 10px;
+        background-color: #c0c0c0;
+        border: none;
+        border-left: 2px solid #000000;
+        font-size: 11px;
+        font-weight: bold;
+        cursor: pointer;
+        color: #000000;
+      }
+
+      .sound-toggle:hover {
+        background-color: #d8d8d8;
+      }
+
+      .close-btn {
+        width: 28px;
+        height: 100%;
+        background-color: #ff0000;
+        border: none;
+        border-left: 2px solid #000000;
+        cursor: pointer;
+      }
+
+      .close-btn:hover {
+        background-color: #ff3333;
+      }
+
+      .close-btn:active {
+        background-color: #aa0000;
+      }
+
+      /* Классическая бегущая строка Web 1.0 */
+      .marquee-strip {
+        width: 100%;
+        background-color: #000000;
+        color: #00ff00;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 12px;
+        padding: 3px 0;
+        border-bottom: 2px solid #404040;
+        text-shadow: 0 0 4px rgba(0, 255, 0, 0.7);
+      }
+
+      /* Основной контейнер по макету */
+      .main-wrapper {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 35px 25px;
+      }
+
+      .layout-table {
+        width: 100%;
+        max-width: 1260px;
+        border-collapse: separate;
+        border-spacing: 45px 0;
+      }
+
+      .col-left {
+        width: 45%;
+        vertical-align: top;
+      }
+
+      .col-right {
+        width: 55%;
+        vertical-align: top;
+      }
+
+      /* Кнопки Web 1.0 / Windows 98 с анимацией отклика */
+      .retro-btn {
+        background-color: #c0c0c0;
+        border-top: 3px solid #ffffff;
+        border-left: 3px solid #ffffff;
+        border-right: 3px solid #404040;
+        border-bottom: 3px solid #404040;
+        outline: 1px solid #000000;
+        color: #000000;
+        cursor: pointer;
+        transition:
+          transform 0.08s ease,
+          box-shadow 0.12s ease,
+          background-color 0.1s;
+      }
+
+      .retro-btn:hover {
+        background-color: #cccccc;
+        box-shadow: 4px 4px 0 #000000;
+        transform: translate(-1px, -1px);
+      }
+
+      .retro-btn:active {
+        border-top: 3px solid #404040;
+        border-left: 3px solid #404040;
+        border-right: 3px solid #ffffff;
+        border-bottom: 3px solid #ffffff;
+        background-color: #b0b0b0;
+        box-shadow: none;
+        transform: translate(2px, 2px);
+      }
+
+      .big-action-btn {
+        width: 100%;
+        height: 135px;
+        font-size: 18px;
+        font-weight: bold;
+        display: block;
+        text-align: center;
+      }
+
+      .spacer-v {
+        height: 50px;
+      }
+
+      /* Правый блок вывода штрих-кода */
+      .barcode-area-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      .barcode-box {
+        height: 135px;
+        background-color: #d3d3d3;
+        border-top: 3px solid #404040;
+        border-left: 3px solid #404040;
+        border-right: 3px solid #ffffff;
+        border-bottom: 3px solid #ffffff;
+        outline: 1px solid #000000;
+        text-align: center;
+        vertical-align: middle;
+        padding: 8px;
+        font-size: 15px;
+        font-weight: bold;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .barcode-box img {
+        max-width: 100%;
+        max-height: 112px;
+        border: 1px solid #808080;
+        background: #ffffff;
+        padding: 3px;
+        animation: codeAppear 0.3s ease-out;
+      }
+
+      @keyframes codeAppear {
+        0% {
+          opacity: 0;
+          transform: scale(0.92);
+          filter: contrast(2);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1);
+          filter: contrast(1);
+        }
+      }
+
+      /* Лазерный луч сканера */
+      .laser-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: #ff0000;
+        box-shadow: 0 0 10px 3px rgba(255, 0, 0, 0.85);
+        top: 0;
+        z-index: 15;
+        display: none;
+        pointer-events: none;
+      }
+
+      .laser-line.scanning {
+        display: block;
+        animation: laserSweep 0.85s ease-in-out;
+      }
+
+      @keyframes laserSweep {
+        0% {
+          top: 4%;
+        }
+        50% {
+          top: 92%;
+        }
+        100% {
+          top: 4%;
+        }
+      }
+
+      .side-controls-cell {
+        width: 155px;
+        padding-left: 12px;
+        vertical-align: top;
+      }
+
+      .small-btn {
+        width: 100%;
+        padding: 5px 6px;
+        font-size: 13px;
+        font-weight: bold;
+        display: block;
+        margin-bottom: 8px;
+        line-height: 1.2;
+      }
+
+      /* Нижнее поле вывода расшифрованного текста */
+      .text-output-box {
+        width: 100%;
+        min-height: 38px;
+        background-color: #d3d3d3;
+        border-top: 3px solid #404040;
+        border-left: 3px solid #404040;
+        border-right: 3px solid #ffffff;
+        border-bottom: 3px solid #ffffff;
+        outline: 1px solid #000000;
+        padding: 7px 10px;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 14px;
+        font-weight: bold;
+        word-break: break-all;
+      }
+
+      .cursor-blink {
+        display: inline-block;
+        width: 8px;
+        height: 14px;
+        background-color: #000000;
+        vertical-align: middle;
+        margin-left: 3px;
+        animation: blinkCursor 0.8s step-end infinite;
+      }
+
+      @keyframes blinkCursor {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      /* Подвал в стиле Web 1.0 */
+      .web1-footer {
+        background-color: #c0c0c0;
+        border-top: 2px solid #ffffff;
+        outline: 1px solid #000000;
+        padding: 6px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .web1-badges {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .pixel-badge {
+        border: 1px solid #000000;
+        padding: 2px 5px;
+        font-family: "Courier New", monospace;
+        font-size: 10px;
+        font-weight: bold;
+        background: #e0e0e0;
+      }
+
+      .pixel-badge.blue {
+        background: #000080;
+        color: #ffffff;
+      }
+
+      .hit-counter {
+        background: #000000;
+        color: #00ff00;
+        font-family: "Courier New", monospace;
+        padding: 2px 7px;
+        border: 2px inset #808080;
+        letter-spacing: 2px;
+        font-weight: bold;
+        text-shadow: 0 0 4px #00ff00;
+      }
+
+      /* Модальные окна из макета */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .modal-overlay.active {
+        display: flex;
+      }
+
+      .modal-window {
+        background-color: #ffffff;
+        border: 2px solid #000000;
+        box-shadow: 8px 8px 0 #000000;
+        width: 100%;
+        max-width: 720px;
+        animation: modalPop 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      }
+
+      @keyframes modalPop {
+        0% {
+          transform: scale(0.88) translateY(-10px);
+          opacity: 0;
+        }
+        100% {
+          transform: scale(1) translateY(0);
+          opacity: 1;
+        }
+      }
+
+      .modal-header {
+        height: 28px;
+        background-color: #d3d3d3;
+        border-bottom: 2px solid #000000;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-left: 8px;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .modal-close {
+        width: 28px;
+        height: 100%;
+        background: #c0c0c0;
+        border: none;
+        border-left: 2px solid #000000;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      .modal-close:hover {
+        background-color: #ff0000;
+        color: #ffffff;
+      }
+
+      .modal-body {
+        padding: 32px 28px 24px 28px;
+      }
+
+      .gray-input {
+        width: 100%;
+        height: 44px;
+        background-color: #d3d3d3;
+        border-top: 2px solid #404040;
+        border-left: 2px solid #404040;
+        border-right: 2px solid #ffffff;
+        border-bottom: 2px solid #ffffff;
+        outline: 1px solid #000000;
+        padding: 0 12px;
+        font-size: 17px;
+        color: #000000;
+        margin-bottom: 22px;
+      }
+
+      .gray-input::placeholder {
+        color: #222222;
+      }
+
+      .form-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 19px;
+        margin-bottom: 16px;
+      }
+
+      .gray-select {
+        width: 220px;
+        height: 30px;
+        background-color: #d3d3d3;
+        border-top: 2px solid #404040;
+        border-left: 2px solid #404040;
+        border-right: 2px solid #ffffff;
+        border-bottom: 2px solid #ffffff;
+        outline: 1px solid #000000;
+        font-size: 15px;
+        padding: 0 6px;
+        cursor: pointer;
+      }
+
+      /* Круглый переключатель из макета */
+      .circle-checkbox {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background-color: #d3d3d3;
+        border: 2px solid #000000;
+        box-shadow: inset 1px 1px 2px #404040;
+        cursor: pointer;
+        position: relative;
+      }
+
+      .circle-checkbox:checked::after {
+        content: "";
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        background-color: #000000;
+        border-radius: 50%;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+      }
+
+      .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 10px;
+      }
+
+      .modal-submit-btn {
+        padding: 8px 24px;
+        font-size: 19px;
+        font-weight: bold;
+      }
+
+      /* Окно №2: Drag & Drop */
+      .decode-top-row {
+        display: flex;
+        gap: 18px;
+        align-items: flex-start;
+        margin-bottom: 22px;
+      }
+
+      .drop-zone {
+        flex: 1;
+        height: 150px;
+        background-color: #c0c0c0;
+        border: 3px solid #000000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 15px;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+        overflow: hidden;
+        transition: background-color 0.15s;
+      }
+
+      .drop-zone.dragover {
+        background-color: #a4a4a4;
+        border-style: dashed;
+      }
+
+      .drop-zone img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        background: #ffffff;
+        padding: 2px;
+      }
+
+      .browse-btn {
+        padding: 6px 14px;
+        font-size: 19px;
+        font-weight: bold;
+      }
+
+      .decode-bottom-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+      }
+
+      /* Всплывающее ретро-уведомление */
+      .retro-toast {
+        position: fixed;
+        bottom: 42px;
+        right: 20px;
+        background: #ffffcc;
+        border: 2px solid #000000;
+        box-shadow: 4px 4px 0 #000000;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: bold;
+        z-index: 2000;
+        display: none;
+        animation: modalPop 0.15s ease-out;
+      }
+
+      @media print {
+        body * {
+          visibility: hidden;
+        }
+        .crt-overlay {
+          display: none !important;
+        }
+        #barcodeOutput,
+        #barcodeOutput * {
+          visibility: visible;
+        }
+        #barcodeOutput {
+          position: fixed;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%);
+          border: none;
+          outline: none;
+          background: #ffffff;
+        }
+      }
+
+      @media (max-width: 850px) {
+        .layout-table,
+        .layout-table tbody,
+        .layout-table tr,
+        .col-left,
+        .col-right {
+          display: block;
+          width: 100%;
+        }
+        .col-left {
+          margin-bottom: 30px;
+        }
+      }
+
+      .no-select {
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="crt-overlay"></div>
+
+    <div class="top-bar">
+      <div class="top-bar-left">
+        <span class="led-indicator"></span>
+        <span class="no-select">barcode.EXE</span>
+      </div>
+      <div class="top-bar-right">
+        <button
+          class="sound-toggle no-select"
+          id="soundToggleBtn"
+          onclick="toggleSound()"
+        >
+          [ЗВУК: ВКЛ]
+        </button>
+        <button
+          class="close-btn"
+          title="Сбросить все поля"
+          onclick="resetAll()"
+        ></button>
+      </div>
+    </div>
+
+    <div class="marquee-strip no-select">
+      <marquee scrollamount="5">
+        *** ДОБРО ПОЖАЛОВАТЬ В ГЕНЕРАТОР ШТРИХ-КОДА *** ПОДДЕРЖКА CODE-128,
+        EAN-13, CODE-39 И QR-CODE *** ВСТАВЛЯЙТЕ СКРИНШОТЫ ИЗ БУФЕРА ЧЕРЕЗ
+        CTRL+V ***
+      </marquee>
+    </div>
+
+    <div class="main-wrapper">
+      <table class="layout-table">
+        <tr>
+          <!-- Левая колонка макета -->
+          <td class="col-left no-select">
+            <button
+              class="retro-btn big-action-btn"
+              onclick="
+                playBeep(520, 40);
+                openModal('createModal');
+              "
+            >
+              Создать новый штрих-код
+            </button>
+            <div class="spacer-v"></div>
+            <button
+              class="retro-btn big-action-btn"
+              onclick="
+                playBeep(520, 40);
+                openModal('decodeModal');
+              "
+            >
+              Расшифровать штрих-код
+            </button>
+          </td>
+
+          <!-- Правая колонка макета -->
+          <td class="col-right">
+            <table class="barcode-area-table">
+              <tr>
+                <td class="barcode-box no-select" id="barcodeOutput">
+                  <div class="laser-line" id="laserLine"></div>
+                  <span id="barcodePlaceholder"
+                    >МЕСТО ДЛЯ ВЫВОДА ШТРИХ-КОДА</span
+                  >
+                </td>
+                <td class="side-controls-cell no-select">
+                  <button class="retro-btn small-btn" onclick="saveBarcode()">
+                    Сохранить как...
+                  </button>
+                  <button class="retro-btn small-btn" onclick="printBarcode()">
+                    Печать
+                  </button>
+                  <button
+                    class="retro-btn small-btn"
+                    onclick="copyToClipboard()"
+                  >
+                    Скопировать в буфер обмена
+                  </button>
+                </td>
+              </tr>
+            </table>
+
+            <div class="spacer-v"></div>
+
+            <div class="text-output-box" id="textOutput">
+              МЕСТО ДЛЯ ВЫВОДА РАСШИФРОВАННОГО ТЕКСТА ИЛИ ПУТИ К ФАЙЛУ<span
+                class="cursor-blink"
+              ></span>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="web1-footer">
+      <div class="web1-badges no-select">
+        <span class="pixel-badge blue">HTML 4.01</span>
+        <span class="pixel-badge">800x600 BEST VIEW</span>
+        <span class="pixel-badge">CRT DISPLAY ON</span>
+      </div>
+      <div class="no-select">
+        Посетителей: <span class="hit-counter" id="hitCounter">001998</span>
+      </div>
+    </div>
+
+    <div class="retro-toast" id="retroToast"></div>
+
+    <!-- Модальное окно №1: Создание -->
+    <div class="modal-overlay" id="createModal">
+      <div class="modal-window">
+        <div class="modal-header no-select">
+          <span>СОЗДАНИЕ ШТРИХ-КОДА</span>
+          <button
+            class="modal-close"
+            onclick="
+              playBeep(350, 40);
+              closeModal('createModal');
+            "
+          >
+            X
+          </button>
+        </div>
+        <div class="modal-body">
+          <input
+            type="text"
+            id="encodeTextInput"
+            class="gray-input"
+            placeholder="ВВОД ТЕКСТА ДЛЯ ЗАШИФРОВКИ"
+          />
+          <input
+            type="file"
+            id="encodeFileInput"
+            style="display: none"
+            onchange="handleEncodeFileSelect(event)"
+          />
+
+          <div class="form-row no-select">
+            <label for="encodeFormat">Формат шифрования:</label>
+            <select
+              id="encodeFormat"
+              class="gray-select"
+              onchange="playBeep(600, 25)"
+            >
+              <option value="CODE128">Code 128</option>
+              <option value="QR">QR Code</option>
+              <option value="EAN13">EAN-13 (12-13 цифр)</option>
+              <option value="CODE39">Code 39</option>
+            </select>
+          </div>
+
+          <div class="form-row no-select">
+            <label for="encodeIsFile">Является ли файлом:</label>
+            <input
+              type="checkbox"
+              id="encodeIsFile"
+              class="circle-checkbox"
+              onchange="
+                playBeep(700, 25);
+                toggleEncodeFileMode();
+              "
+            />
+          </div>
+
+          <div class="modal-footer no-select">
+            <button
+              class="retro-btn modal-submit-btn"
+              onclick="generateBarcode()"
+            >
+              Создать
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Модальное окно №2: Расшифровка -->
+    <div class="modal-overlay" id="decodeModal">
+      <div class="modal-window">
+        <div class="modal-header no-select">
+          <span>РАСШИФРОВКА ШТРИХ-КОДА</span>
+          <button
+            class="modal-close"
+            onclick="
+              playBeep(350, 40);
+              closeModal('decodeModal');
+            "
+          >
+            X
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="decode-top-row no-select">
+            <div
+              class="drop-zone"
+              id="dropZone"
+              onclick="document.getElementById('decodeFileInput').click()"
+            >
+              ВСТАВЬТЕ ИЛИ ПЕРЕНЕСИТЕ<br />ШТРИХ-КОД СЮДА
+            </div>
+            <button
+              class="retro-btn browse-btn"
+              onclick="
+                playBeep(550, 30);
+                document.getElementById('decodeFileInput').click();
+              "
+            >
+              Обзор...
+            </button>
+            <input
+              type="file"
+              id="decodeFileInput"
+              accept="image/*"
+              style="display: none"
+              onchange="handleDecodeFile(event.target.files[0])"
+            />
+          </div>
+
+          <div class="decode-bottom-row no-select">
+            <div>
+              <div class="form-row">
+                <label for="decodeFormat">Формат шифрования:</label>
+                <select
+                  id="decodeFormat"
+                  class="gray-select"
+                  onchange="playBeep(600, 25)"
+                >
+                  <option value="AUTO">Автоопределение</option>
+                  <option value="CODE128">Code 128</option>
+                  <option value="QR">QR Code</option>
+                  <option value="EAN13">EAN-13</option>
+                </select>
+              </div>
+
+              <div class="form-row" style="margin-bottom: 0">
+                <label for="decodeIsFile">Является ли файлом:</label>
+                <input
+                  type="checkbox"
+                  id="decodeIsFile"
+                  class="circle-checkbox"
+                  onchange="playBeep(700, 25)"
+                />
+              </div>
+            </div>
+
+            <button
+              class="retro-btn modal-submit-btn"
+              onclick="decodeBarcode()"
+            >
+              Расшифровать
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let currentBarcodeDataUrl = null;
+      let uploadedDecodeDataUrl = null;
+      let soundEnabled = true;
+      let audioCtx = null;
+      let typingTimer = null;
+
+      // PC-спикер
+      function playBeep(freq = 600, duration = 45) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx)
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration / 1000);
+        } catch (e) {}
+      }
+
+      function toggleSound() {
+        soundEnabled = !soundEnabled;
+        document.getElementById("soundToggleBtn").textContent = soundEnabled
+          ? "[ЗВУК: ВКЛ]"
+          : "[ЗВУК: ВЫКЛ]";
+        if (soundEnabled) playBeep(800, 50);
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById("retroToast");
+        toast.textContent = msg;
+        toast.style.display = "block";
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => {
+          toast.style.display = "none";
+        }, 2800);
+      }
+
+      // Эффект печатной машинки
+      function typeText(text) {
+        const box = document.getElementById("textOutput");
+        clearInterval(typingTimer);
+        box.innerHTML = '<span class="cursor-blink"></span>';
+        let i = 0;
+        typingTimer = setInterval(() => {
+          if (i < text.length) {
+            box.innerHTML =
+              text.slice(0, i + 1) + '<span class="cursor-blink"></span>';
+            if (i % 3 === 0) playBeep(880, 12);
+            i++;
+          } else {
+            clearInterval(typingTimer);
+          }
+        }, 22);
+      }
+
+      function openModal(id) {
+        document.getElementById(id).classList.add("active");
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove("active");
+      }
+
+      document.querySelectorAll(".modal-overlay").forEach((overlay) => {
+        overlay.addEventListener("click", (e) => {
+          if (e.target === overlay) overlay.classList.remove("active");
+        });
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal("createModal");
+          closeModal("decodeModal");
+        }
+      });
+
+      function resetAll() {
+        playBeep(260, 90);
+        document.getElementById("barcodeOutput").innerHTML =
+          '<div class="laser-line" id="laserLine"></div><span id="barcodePlaceholder">МЕСТО ДЛЯ ВЫВОДА ШТРИХ-КОДА</span>';
+        typeText("МЕСТО ДЛЯ ВЫВОДА РАСШИФРОВАННОГО ТЕКСТА ИЛИ ПУТИ К ФАЙЛУ");
+        currentBarcodeDataUrl = null;
+        showToast("Система сброшена.");
+      }
+
+      function toggleEncodeFileMode() {
+        const isFile = document.getElementById("encodeIsFile").checked;
+        const textInput = document.getElementById("encodeTextInput");
+        if (isFile) {
+          textInput.placeholder = "НАЖМИТЕ ДЛЯ ВЫБОРА ФАЙЛА...";
+          textInput.readOnly = true;
+          textInput.onclick = () =>
+            document.getElementById("encodeFileInput").click();
+          document.getElementById("encodeFileInput").click();
+        } else {
+          textInput.placeholder = "ВВОД ТЕКСТА ДЛЯ ЗАШИФРОВКИ";
+          textInput.readOnly = false;
+          textInput.onclick = null;
+          textInput.value = "";
+        }
+      }
+
+      function handleEncodeFileSelect(event) {
+        const file = event.target.files[0];
+        if (file) {
+          document.getElementById("encodeTextInput").value =
+            `C:\MY_FILES\${file.name}`;
+          playBeep(720, 40);
+        }
+      }
+
+      function generateBarcode() {
+        const text = document.getElementById("encodeTextInput").value.trim();
+        const format = document.getElementById("encodeFormat").value;
+        const outputBox = document.getElementById("barcodeOutput");
+
+        if (!text) {
+          playBeep(220, 110);
+          showToast("Ошибка: введите текст или выберите файл!");
+          return;
+        }
+
+        outputBox.innerHTML = '<div class="laser-line" id="laserLine"></div>';
+
+        if (format === "QR") {
+          const tempDiv = document.createElement("div");
+          new QRCode(tempDiv, {
+            text: text,
+            width: 112,
+            height: 112,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+          });
+
+          setTimeout(() => {
+            const canvas = tempDiv.querySelector("canvas");
+            if (canvas) {
+              currentBarcodeDataUrl = canvas.toDataURL("image/png");
+              const img = document.createElement("img");
+              img.src = currentBarcodeDataUrl;
+              outputBox.appendChild(img);
+              playBeep(900, 60);
+              showToast("QR-код успешно создан!");
+            }
+          }, 50);
+        } else {
+          const canvas = document.createElement("canvas");
+          try {
+            JsBarcode(canvas, text, {
+              format: format,
+              lineColor: "#000000",
+              width: 2,
+              height: 75,
+              displayValue: true,
+            });
+            currentBarcodeDataUrl = canvas.toDataURL("image/png");
+            const img = document.createElement("img");
+            img.src = currentBarcodeDataUrl;
+            outputBox.appendChild(img);
+            playBeep(900, 60);
+            showToast(`Штрих-код (${format}) создан!`);
+          } catch (e) {
+            playBeep(220, 120);
+            showToast("Ошибка формата! Для EAN-13 нужно 12-13 цифр.");
+            outputBox.innerHTML =
+              '<div class="laser-line" id="laserLine"></div><span>МЕСТО ДЛЯ ВЫВОДА ШТРИХ-КОДА</span>';
+            return;
+          }
+        }
+
+        closeModal("createModal");
+      }
+
+      // Drag & Drop и Ctrl+V
+      const dropZone = document.getElementById("dropZone");
+
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.classList.remove("dragover");
+      });
+
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+        if (e.dataTransfer.files.length > 0) {
+          handleDecodeFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      window.addEventListener("paste", (e) => {
+        if (
+          !document.getElementById("decodeModal").classList.contains("active")
+        )
+          return;
+        const items = e.clipboardData.items;
+        for (let item of items) {
+          if (item.type.indexOf("image") !== -1) {
+            handleDecodeFile(item.getAsFile());
+          }
+        }
+      });
+
+      function handleDecodeFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          uploadedDecodeDataUrl = e.target.result;
+          dropZone.innerHTML = `<img src="${uploadedDecodeDataUrl}" alt="Загруженный штрих-код">`;
+          playBeep(700, 40);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      async function decodeBarcode() {
+        if (!uploadedDecodeDataUrl) {
+          playBeep(220, 110);
+          showToast("Сначала загрузите изображение штрих-кода!");
+          return;
+        }
+
+        const outputBox = document.getElementById("barcodeOutput");
+        const isFile = document.getElementById("decodeIsFile").checked;
+
+        currentBarcodeDataUrl = uploadedDecodeDataUrl;
+        outputBox.innerHTML = `<div class="laser-line" id="laserLine"></div><img src="${uploadedDecodeDataUrl}" alt="Штрих-код">`;
+        closeModal("decodeModal");
+        playBeep(650, 50);
+
+        try {
+          const codeReader = new ZXing.BrowserMultiFormatReader();
+          const imgElement = new Image();
+          imgElement.src = uploadedDecodeDataUrl;
+          await imgElement.decode();
+
+          const result = await codeReader.decodeFromImageElement(imgElement);
+          let decodedText = result.text;
+
+          if (
+            isFile &&
+            !decodedText.includes("\\") &&
+            !decodedText.includes("/")
+          ) {
+            decodedText = `C:\\DOWNLOADS\\${decodedText}`;
+          }
+
+          setTimeout(() => playBeep(1040, 70), 100);
+          typeText(decodedText);
+          showToast("Расшифровка завершена!");
+        } catch (err) {
+          playBeep(220, 120);
+          typeText("ОШИБКА: НЕ УДАЛОСЬ РАСПОЗНАТЬ ШТРИХ-КОД");
+          showToast("Код не распознан.");
+        }
+      }
+
+      function saveBarcode() {
+        if (!currentBarcodeDataUrl) {
+          playBeep(220, 90);
+          showToast("Нет штрих-кода для сохранения!");
+          return;
+        }
+        playBeep(750, 40);
+        const link = document.createElement("a");
+        link.href = currentBarcodeDataUrl;
+        link.download = "barcode_1998.png";
+        link.click();
+        showToast("Файл сохранён!");
+      }
+
+      function printBarcode() {
+        if (!currentBarcodeDataUrl) {
+          playBeep(220, 90);
+          showToast("Нечего печатать!");
+          return;
+        }
+        playBeep(750, 40);
+        window.print();
+      }
+
+      async function copyToClipboard() {
+        if (!currentBarcodeDataUrl) {
+          playBeep(220, 90);
+          showToast("Нечего копировать!");
+          return;
+        }
+        try {
+          const response = await fetch(currentBarcodeDataUrl);
+          const blob = await response.blob();
+          await navigator.clipboard.write([
+            new ClipboardItem({ [blob.type]: blob }),
+          ]);
+          playBeep(850, 50);
+          showToast("Картинка скопирована в буфер!");
+        } catch (err) {
+          const text = document.getElementById("textOutput").textContent.trim();
+          navigator.clipboard.writeText(text);
+          playBeep(850, 50);
+          showToast("Текст скопирован в буфер!");
+        }
+      }
+    </script>
+
+    <script>
+      // 1. Загружаем реальный счётчик из PostgreSQL (и очищаем старый localStorage)
+      async function loadVisitorsFromDB() {
+        localStorage.clear(); // Сбрасываем старые локальные сохранения браузера
+        try {
+          const response = await fetch("/api/visitors", { method: "POST" });
+          if (!response.ok) throw new Error("Ошибка сервера");
+          const data = await response.json();
+          const formatted = String(data.visitors).padStart(6, "0");
+
+          // Ищем и перезаписываем текст "Посетителей: ..."
+          const walker = document.createTreeWalker(
+            document.body,
+            NodeFilter.SHOW_TEXT,
+          );
+          let node;
+          while ((node = walker.nextNode())) {
+            if (node.nodeValue.includes("Посетителей:")) {
+              document.getElementById("hitCounter").textContent =
+                `${formatted}`;
+              break;
+            }
+          }
+        } catch (err) {
+          console.error("Не удалось получить счётчик из БД:", err);
+        }
+      }
+
+      // 2. Загружаем историю операций из PostgreSQL и выводим в консоль (или на страницу)
+      async function loadHistoryFromDB() {
+        try {
+          const response = await fetch("/api/barcodes");
+          const rows = await response.json();
+          console.log("Данные, загруженные из PostgreSQL:", rows);
+          return rows;
+        } catch (err) {
+          console.error("Не удалось загрузить историю из БД:", err);
+        }
+      }
+
+      // 3. Сохранение в PostgreSQL при нажатии на кнопки
+      async function saveToDB(payload) {
+        try {
+          const response = await fetch("/api/barcodes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const result = await response.json();
+          console.log("Записано в БД:", result);
+          loadHistoryFromDB(); // Сразу обновляем список из БД
+        } catch (err) {
+          console.error("Ошибка записи в БД:", err);
+        }
+      }
+
+      // Запускаем с небольшой задержкой (200 мс), чтобы перебить старые скрипты страницы
+      window.addEventListener("load", () => {
+        setTimeout(() => {
+          loadVisitorsFromDB();
+          loadHistoryFromDB();
+        }, 200);
+
+        // Привязываем кнопки "Создать" и "Расшифровать"
+        document.body.addEventListener("click", (e) => {
+          const btnText =
+            e.target.textContent?.trim() || e.target.value?.trim();
+
+          if (btnText === "Создать") {
+            const modal = e.target.closest("div, form, table") || document;
+            const select = modal.querySelector("select");
+            const input = modal.querySelector('input[type="text"], textarea');
+            const checkbox = modal.querySelector('input[type="checkbox"]');
+
+            setTimeout(() => {
+              const canvas = document.querySelector("canvas");
+              saveToDB({
+                action_type: "CREATE",
+                format: select
+                  ? select.options[select.selectedIndex].text.split(" ")[0]
+                  : "Code 128",
+                content: input ? input.value : "",
+                is_file: checkbox ? checkbox.checked : false,
+                barcode_image_base64: canvas ? canvas.toDataURL() : null,
+              });
+            }, 300);
+          }
+
+          if (btnText === "Расшифровать") {
+            const modal = e.target.closest("div, form, table") || document;
+            const select = modal.querySelector("select");
+            const checkbox = modal.querySelector('input[type="checkbox"]');
+
+            setTimeout(() => {
+              saveToDB({
+                action_type: "DECODE",
+                format: select
+                  ? select.options[select.selectedIndex].text
+                  : "Code 128",
+                content: "Расшифрованный штрих-код",
+                is_file: checkbox ? checkbox.checked : true,
+              });
+            }, 500);
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
