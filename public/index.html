@@ -23,7 +23,7 @@
         background-color: #160029;
         /* Оригинальная текстура платы + запасной паттерн Web 1.0 */
         background-image:
-          url("./misc080.gif"), radial-gradient(#4b0082 1px, transparent 1px),
+          url("./images/misc080.gif"), radial-gradient(#4b0082 1px, transparent 1px),
           radial-gradient(#2e0057 1px, #160029 1px);
         background-repeat: repeat;
         background-position: top left;
@@ -1065,9 +1065,7 @@
           return;
         }
 
-        outputBox.innerHTML = '<div class="laser-line" id="laserLine"></div>';
-
-        if (format === "QR") {
+        if (format == "QR") {
           const tempDiv = document.createElement("div");
           new QRCode(tempDiv, {
             text: text,
@@ -1320,7 +1318,7 @@
           if (btnText === "Создать") {
             const modal = e.target.closest("div, form, table") || document;
             const select = modal.querySelector("select");
-            const input = modal.querySelector('input[type="text"], textarea');
+            const input = document.getElementById("encodeTextInput").value.trim();
             const checkbox = modal.querySelector('input[type="checkbox"]');
 
             setTimeout(() => {

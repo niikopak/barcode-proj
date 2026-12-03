@@ -1,5 +1,5 @@
 {
-  "name": "barcode-studio",
+  "name": "barcode",
   "version": "1.0.0",
   "description": "Веб-приложение для генерации и расшифровки штрих-кодов с PostgreSQL",
   "main": "server.js",
